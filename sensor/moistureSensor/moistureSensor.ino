@@ -20,6 +20,7 @@ void ledResponse(int led, int times, int durationMs) {
 
 void readSensorData() {
   const int sensorValue = analogRead(moistureSensorPin);
+  
   moisturePercent = constrain(
       map(sensorValue, drySensorValue, wetSensorValue, 0, 100), 0, 100);
 

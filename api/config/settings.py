@@ -101,6 +101,8 @@ FRONTEND_URL = (os.getenv("FRONTEND_URL") or "http://localhost:8080").rstrip("/"
 
 _DEFAULT_CORS = (
     "http://localhost:3000,"
+    "http://0.0.0.0:8080,"
+    "http://192.168.100.63:8080,"
     "http://127.0.0.1:3000,"
     "http://localhost:5173,"
     "http://127.0.0.1:5173,"

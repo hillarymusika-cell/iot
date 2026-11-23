@@ -1,7 +1,7 @@
 import { createElement as h, useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-const localHosts = ["localhost", "127.0.0.1"];
+const localHosts = ["localhost", "127.0.0.1","192.168.100.63"];
 const defaultApiBase = localHosts.includes(window.location.hostname)
   ? `http://${window.location.hostname}:8000`
   : window.location.protocol === "file:"
