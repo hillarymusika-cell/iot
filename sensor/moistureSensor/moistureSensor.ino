@@ -4,8 +4,8 @@
 #include "pins.h"
 
 #define IRRIGATION_ON 30
-#define IRRIGATION_OFF  60
-#define DRAIN_ON  85
+#define IRRIGATION_OFF 60
+#define DRAIN_ON 85
 #define DRAIN_OFF 75
 #define MAX_IRRIGATION_TIME 30000UL
 #define MAX_DRAIN_TIME 60000UL
@@ -14,36 +14,36 @@
 #define TELEMENTARY_INTERVAL 15000UL
 
 const RELAY_ON = LOW;
-const RELAY_OFF=HIGH;
-bool irrigationRunning=false;
+const RELAY_OFF = HIGH;
+bool irrigationRunning = false;
 bool drainRunning = false;
-bool fault =false;
-unsigned long pumpStarted=0;
-unsigned long pumpStopped=0;
-unsigned long lastPumpStopped=0;
-unsigned long lastTelementary=0;
-unsigned long lastSoak=0;
-int sensorValue=0;
+bool fault = false;
+unsigned long pumpStarted = 0;
+unsigned long pumpStopped = 0;
+unsigned long lastPumpStopped = 0;
+unsigned long lastTelementary = 0;
+unsigned long lastSoak = 0;
+int sensorValue = 0;
 
 
-void stopPumps(){
+void stopPumps() {
   digitalWrite(pins::relayFill[1], RELAY_OFF);
   digitalWrite(pins::relayDrain, RELAY_OFF);
 
-  irrigationRunning=false;
-  drainRunning=false;
+  irrigationRunning = false;
+  drainRunning = false;
 }
-bool isLowLevel(int value){
-if (value < IRRIGATION_ON){
-  return true;
-}else{
-  return false;
-}
+bool isLowLevel(int value) {
+  if (value < IRRIGATION_ON) {
+    return true;
+  } else {
+    return false;
+  }
 }
 
 const int moistureSensorPin = pins::moisturePin[0];
 const int drySensorValue = 4095;  // 12-bit ADC dry
-const int wetSensorValue = 0;     // 12-bit ADC wet
+const int wetSensorValue = 700;   // 12-bit ADC wet
 float moisturePercent = 0.0f;
 
 void ledResponse(int led, int times, int durationMs) {
@@ -57,17 +57,17 @@ void ledResponse(int led, int times, int durationMs) {
 }
 
 void readSensorData() {
-  long total=0;
-  for(int i=0;i<20;i++){
-    total+=analogRead(moistureSensorPin);
+  long total = 0;
+  for (int i = 0; i < 20; i++) {
+    total += analogRead(moistureSensorPin);
     delay(10);
   }
-   sensorValue = total/20;
-   if(sensorValue>4000){
-    fault=true;
+  sensorValue = total / 20;
+  if (sensorValue > 4000) {
+    fault = true;
     stopPumps();
     return -1;
-   }
+  }
   moisturePercent = constrain(map(sensorValue, drySensorValue, wetSensorValue, 0, 100), 0, 100);
   Serial.print(F("Moisture raw="));
   Serial.print(sensorValue);
@@ -75,36 +75,35 @@ void readSensorData() {
   Serial.print(moisturePercent, 1);
   Serial.println('%');
 }
-bool sumPHasWater(){
-  return digitalRead(pins::floatPin[1])==LOW;
+bool sumPHasWater() {
+  return digitalRead(pins::floatPin[1]) == LOW;
 }
-bool coolDownComplete(){
-  return millis()-lastPumpStopped >=COOL_DOWN;
+bool coolDownComplete() {
+  return millis() - lastPumpStopped >= COOL_DOWN;
 }
-void startIrrigation(){
-  if(irrigationRunning || drainRunning || ! coolDownComplete()) return;
+void startIrrigation() {
+  if (irrigationRunning || drainRunning || !coolDownComplete()) return;
   digitalWrite(pins::relayFill[0], RELAY_ON);
   digitalWrite(pin::relayDrain, RELAY_OFF);
-  irrigationRunning=true;
-  pumpStarted=millis();
-
+  irrigationRunning = true;
+  pumpStarted = millis();
 }
-void startDrain(){
-  if(irrigationRunning || drainRunning || !coolDownComplete()) return;
+void startDrain() {
+  if (irrigationRunning || drainRunning || !coolDownComplete()) return;
   digitalWrite(pins::relayFill, RELAY_OFF);
   digitalWrite(pins::relayDrain, RELAY_ON);
-  drainRunning=true;
-  pumpStarted=millis();
+  drainRunning = true;
+  pumpStarted = millis();
 }
-void stopIrrigation(){
+void stopIrrigation() {
   digitalWrite(pins::relayFill, RELAY_OFF);
-  irrigationRunning=false;
-  lastPumpStopped=millis();
+  irrigationRunning = false;
+  lastPumpStopped = millis();
 }
-void stopDrain(){
+void stopDrain() {
   digitalWrite(pins::relayDrain, RELAY_OFF);
-  drainRunning=false;
-  lastPumpStopped= millis();
+  drainRunning = false;
+  lastPumpStopped = millis();
 }
 bool connectWifi(const char *ssid, const char *password) {
   if (WiFi.status() == WL_CONNECTED) {
@@ -133,15 +132,19 @@ bool connectWifi(const char *ssid, const char *password) {
   return false;
 }
 
+inline String getWifiIp(){
+  return WiFi.localIP.toString();
+}
+
 // Build body matching ReadingIngestSerializer: moisture required; temp/humidity optional
 String buildPayload(float moisture) {
-  String payload = "{\"moisture\":"+String(moisture, 1) + ",";
+  String payload = "{\"moisture\":" + String(moisture, 1) + ",";
   payload += "\"irrigation_pump\":";
-  payload +=irrigationRunning ? "true," :"false,";
-  payload +="\"drain_pump\":";
-  payload+=drainRunning ? "true,":"false,";
-  payload+="\"sump_water\":";
-  payload+=sumPHasWater() ? "true":"false";
+  payload += irrigationRunning ? "true," : "false,";
+  payload += "\"drain_pump\":";
+  payload += drainRunning ? "true," : "false,";
+  payload += "\"sump_water\":";
+  payload += sumPHasWater() ? "true" : "false";
   payload += "}";
   return payload;
 }
@@ -155,7 +158,8 @@ void sendSensorData() {
   }
 
   HTTPClient http;
-  if (!http.begin(credentials::server_url)) {
+  String server = "http://" + getWifiIp() + credentials::server_url;
+  if (!http.begin(server)) {
     Serial.println(F("HTTP begin failed — check server_url"));
     return;
   }
@@ -209,7 +213,7 @@ void setup() {
   delay(200);
   pinMode(moistureSensorPin, INPUT);
   pinMode(pins::relayFill, OUTPUT);
-  pinMode(pins::relayDrain,OUTPUT);
+  pinMode(pins::relayDrain, OUTPUT);
   pinMode(pins::floatPin, INPUT_PULLUP);
   stopPumps();
   analogReadResolution(12);
@@ -217,33 +221,31 @@ void setup() {
 }
 
 void loop() {
-  moisture=readSensorData();
-  if(fault||moisture<0){
+  moisture = readSensorData();
+  if (fault || moisture < 0) {
     stopPumps();
     delay(1000);
     return;
   }
-  bool waterAvailable= sumPHasWater();
-  if(irrigationRunning){
-    if(moisture >= IRRIGATION_OFF|| millis()-pumpStarted>=MAX_IRRIGATION_TIME){
+  bool waterAvailable = sumPHasWater();
+  if (irrigationRunning) {
+    if (moisture >= IRRIGATION_OFF || millis() - pumpStarted >= MAX_IRRIGATION_TIME) {
       stopIrrigation();
     }
-  }
-  else if(drainRunning){
-    if(!waterAvailable || moisture<=DRAIN_OFF || millis()-pumpStarted>=MAX_DRAIN_TIME){
+  } else if (drainRunning) {
+    if (!waterAvailable || moisture <= DRAIN_OFF || millis() - pumpStarted >= MAX_DRAIN_TIME) {
       stopDrain();
     }
-  }
-  else if(!drainRunning && !irrigationRunning){
-    if(moisture>DRAIN_ON && waterAvailable){
+  } else if (!drainRunning && !irrigationRunning) {
+    if (moisture > DRAIN_ON && waterAvailable) {
       startDrain();
-    }else if (moisture<IRRIGATION_ON && millis() - lastSoak >= SOAK_TIME){
+    } else if (moisture < IRRIGATION_ON && millis() - lastSoak >= SOAK_TIME) {
       startIrrigation();
     }
   }
-  if(millis() - lastTelementary>= TELEMENTARY_INTERVAL){
+  if (millis() - lastTelementary >= TELEMENTARY_INTERVAL) {
     sendSensorData();
-    lastTelementary=millis();
+    lastTelementary = millis();
   }
   delay(10000);  // 10s interval
 }

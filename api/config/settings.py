@@ -1,18 +1,26 @@
 import os
 from datetime import timedelta
 from pathlib import Path
-
+import socket
 from dotenv import load_dotenv
 
 load_dotenv()
-
+def getwifiip()->str:
+        s=socket.socket(socket.AF_NET,socket.SOCK_DGRAM)
+        try:
+            s.connect("8.8.8.8",80)
+            return s.getsockname()[0]
+        except Exception:
+            raise
+        finally:
+            s.close()
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 DEBUG = os.getenv("DEBUG", "true").lower() in ("1", "true", "yes")
 ALLOWED_HOSTS = [
     h.strip()
-    for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
+    for h in os.getenv(f"ALLOWED_HOSTS", "localhost,127.0.0.1,testserver,{getwifiip()},").split(",")
     if h.strip()
 ]
 
@@ -102,7 +110,7 @@ FRONTEND_URL = (os.getenv("FRONTEND_URL") or "http://localhost:8080").rstrip("/"
 _DEFAULT_CORS = (
     "http://localhost:3000,"
     "http://0.0.0.0:8080,"
-    "http://192.168.100.63:8080,"
+    f"http://{getwifiip()}:8080,"
     "http://127.0.0.1:3000,"
     "http://localhost:5173,"
     "http://127.0.0.1:5173,"
