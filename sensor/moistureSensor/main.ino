@@ -13,21 +13,25 @@
 #define COOL_DOWN 30000UL
 #define TELEMENTARY_INTERVAL 15000UL
 
-const RELAY_ON = LOW;
-const RELAY_OFF = HIGH;
 bool irrigationRunning = false;
 bool drainRunning = false;
 bool fault = false;
+
 unsigned long pumpStarted = 0;
 unsigned long pumpStopped = 0;
 unsigned long lastPumpStopped = 0;
 unsigned long lastTelementary = 0;
 unsigned long lastSoak = 0;
+
 int sensorValue = 0;
+float moisturePercent = 0.0f;
+
+const RELAY_ON = LOW;
+const RELAY_OFF = HIGH;
 const int moistureSensorPin = pins::moistureSensorPin[0];
 const int drySensorValue = 4095;  // 12-bit ADC dry
 const int wetSensorValue = 700;   // 12-bit ADC wet
-float moisturePercent = 0.0f;
+
 
 bool connectWifi(const char *ssid, const char *password) {
   if (WiFi.status() == WL_CONNECTED) {
