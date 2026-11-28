@@ -24,7 +24,7 @@ unsigned long lastPumpStopped = 0;
 unsigned long lastTelementary = 0;
 unsigned long lastSoak = 0;
 int sensorValue = 0;
-const int moistureSensorPin = pins::moisturePin[0];
+const int moistureSensorPin = pins::moistureSensorPin[0];
 const int drySensorValue = 4095;  // 12-bit ADC dry
 const int wetSensorValue = 700;   // 12-bit ADC wet
 float moisturePercent = 0.0f;
@@ -38,12 +38,12 @@ bool connectWifi(const char *ssid, const char *password) {
   WiFi.begin(ssid, password);
   int attempts = 0;
   while (WiFi.status() != WL_CONNECTED && attempts < 20) {
-    ledResponse(pins::badLed[0], 1, 150);
+    ledResponse(pins::badResponseLed[0], 1, 150);
     attempts++;
     delay(500);
     }
   if (WiFi.status() == WL_CONNECTED) {
-    ledResponse(pins::goodLed[0], 2, 150);
+    ledResponse(pins::goodResponseLed[0], 2, 150);
     Serial.print(F("Wi-Fi OK IP="));
     Serial.println(WiFi.localIP());
     return true;
@@ -51,7 +51,7 @@ bool connectWifi(const char *ssid, const char *password) {
   Serial.println(F("Wi-Fi failed — check SSID/password"));
   return false;
   }
-  
+
 bool isLowLevel(int value) {
   if (value < IRRIGATION_ON) {
     return true;
@@ -179,19 +179,19 @@ void sendSensorData() {
   http.end();
   // api/apps/sensors/views.py ReadingListIngestView.post → 201 Created
   if (statusCode == 201) {
-    ledResponse(pins::goodLed[0], 1, 80);
+    ledResponse(pins::goodResponseLed[0], 1, 80);
     Serial.print(F("Ingest OK 201: "));
     Serial.println(responseBody);
     } else if (statusCode == 401) {
-    ledResponse(pins::badLed[0], 3, 100);
+    ledResponse(pins::badResponseLed[0], 3, 100);
     Serial.print(F("Auth failed 401 — check device_id / device_token: "));
     Serial.println(responseBody);
     } else if (statusCode == 400) {
-    ledResponse(pins::badLed[0], 2, 100);
+    ledResponse(pins::badResponseLed[0], 2, 100);
     Serial.print(F("Validation error 400: "));
     Serial.println(responseBody);
     } else {
-    ledResponse(pins::badLed[0], 4, 80);
+    ledResponse(pins::badResponseLed[0], 4, 80);
     Serial.print(F("POST failed HTTP "));
     Serial.print(statusCode);
       if (statusCode < 0) {
