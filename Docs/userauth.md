@@ -31,6 +31,8 @@ Login accepts email and password. Email lookup is case-insensitive. Invalid cred
 
 The refresh endpoint reads `refresh_token` from the HttpOnly cookie or request body.
 
+The frontend requests a CSRF token automatically before its first unsafe API request, caches it for the page session, and attaches it as `X-CSRFToken` to login, signup, refresh, and logout requests.
+
 ## Logout
 
 Logout requires a valid access token. It blacklists the refresh token when present and removes the refresh cookie.

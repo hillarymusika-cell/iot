@@ -11,6 +11,8 @@ Copy `.env.example` to `.env`, then set:
 - `CORS_ALLOWED_ORIGINS`: exact dashboard origin.
 - `CSRF_TRUSTED_ORIGINS`: exact dashboard origin.
 
+`FRONTEND_URL` may be provided with or without a scheme. Scheme-less values use HTTP when `DEBUG=true` and HTTPS otherwise.
+
 ## Docker Compose
 
 Local deployment:

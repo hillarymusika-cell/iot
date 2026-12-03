@@ -17,7 +17,8 @@ sequenceDiagram
     API-->>UI: Endpoint index
     UI->>API: GET /api/auth/csrf/
     API-->>UI: CSRF token
-    UI->>API: POST login or signup
+    UI->>UI: Cache token for unsafe requests
+    UI->>API: POST login, signup, refresh, or logout + X-CSRFToken
     API-->>UI: Access JWT + refresh cookie
     UI->>API: GET readings and analytics
     API-->>UI: JSON data
@@ -33,6 +34,7 @@ sequenceDiagram
 - Analytics summaries.
 - Device credential display and copy.
 - Polling for new readings.
+- Automatic CSRF token acquisition and header attachment for unsafe API requests.
 
 ## nginx behavior
 

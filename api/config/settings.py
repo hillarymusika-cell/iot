@@ -113,21 +113,33 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+def _normalize_frontend_url(value: str, *, debug: bool) -> str:
+    value = value.strip()
+    if "://" not in value:
+        scheme = "http" if debug else "https"
+        value = f"{scheme}://{value.lstrip('/')}"
+    return value.rstrip("/")
+
+
 # Hosted dashboard (override with FRONTEND_URL env for local compose)
-FRONTEND_URL = (
-    os.getenv("FRONTEND_URL") or "https://apex-sensor-lab.onrender.com"
-).rstrip("/")
+FRONTEND_URL = _normalize_frontend_url(
+    os.getenv("FRONTEND_URL") or "https://apex-sensor-lab.onrender.com",
+    debug=DEBUG,
+)
 
 _DEFAULT_CORS = (
     "http://localhost:3000,"
     "http://0.0.0.0:8080,"
     "http://127.0.0.1:3000,"
+    "http://127.0.0.1:8080,"
     "http://localhost:5173,"
     "http://127.0.0.1:5173,"
     "http://127.0.0.1:4011,"
     "http://localhost:8080,"
     "https://apex-sensor-lab.onrender.com"
 )
+if FRONTEND_URL not in _DEFAULT_CORS.split(","):
+    _DEFAULT_CORS += f",{FRONTEND_URL}"
 if _WIFI_IP:
     _DEFAULT_CORS += f",http://{_WIFI_IP}:8080"
 

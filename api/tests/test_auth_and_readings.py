@@ -9,9 +9,32 @@ from rest_framework.test import APIClient
 
 from apps.devices.models import Device
 from apps.sensors.models import SensorReading
-from config.settings import get_wifi_ip
+from config.settings import _normalize_frontend_url, get_wifi_ip
 
 User = get_user_model()
+
+
+@pytest.mark.parametrize(
+    ("value", "debug", "expected"),
+    [
+        ("192.168.100.63:8080", True, "http://192.168.100.63:8080"),
+        ("dashboard.example.com", False, "https://dashboard.example.com"),
+        ("https://dashboard.example.com/", True, "https://dashboard.example.com"),
+    ],
+)
+def test_frontend_url_is_absolute(value, debug, expected):
+    assert _normalize_frontend_url(value, debug=debug) == expected
+
+
+@pytest.mark.parametrize(
+    "origin",
+    ["http://127.0.0.1:8080", settings.FRONTEND_URL],
+)
+def test_frontend_origins_are_allowed_for_cors(api, origin):
+    response = api.get("/api/", HTTP_ORIGIN=origin)
+
+    assert response.status_code == 200
+    assert response["Access-Control-Allow-Origin"] == origin
 
 
 def test_get_wifi_ip_returns_none_when_network_is_unavailable():

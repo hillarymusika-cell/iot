@@ -15,6 +15,8 @@ const API_ROOT = `${API_BASE}/api/`;
 const initialAuthMode = new URLSearchParams(window.location.search).get("auth") === "signup" ? "signup" : "login";
 const openSignupFromUrl = initialAuthMode === "signup";
 let apiUrlsPromise;
+let csrfTokenPromise;
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS", "TRACE"]);
 
 function resolveApiUrl(path) {
   const base = (API_BASE || window.location.origin).replace(/\/$/, "");
@@ -77,26 +79,45 @@ async function readJsonResponse(response, operation) {
   return payload;
 }
 
-async function getCsrfToken() {
-  const { auth } = await getApiUrls();
-  const response = await fetch(auth.csrf, {
-    headers: { Accept: "application/json" },
-    credentials: "include",
-  });
-  const payload = await readJsonResponse(response, "Could not prepare authentication");
-  if (!payload.csrfToken) {
-    throw new Error(payload.detail || `Could not prepare authentication (${response.status}).`);
+function getCsrfToken() {
+  if (!csrfTokenPromise) {
+    csrfTokenPromise = (async () => {
+      const { auth } = await getApiUrls();
+      const response = await fetch(auth.csrf, {
+        headers: { Accept: "application/json" },
+        credentials: "include",
+      });
+      const payload = await readJsonResponse(response, "Could not prepare authentication");
+      if (!payload.csrfToken) {
+        throw new Error(payload.detail || `Could not prepare authentication (${response.status}).`);
+      }
+      return payload.csrfToken;
+    })().catch((error) => {
+      csrfTokenPromise = null;
+      throw error;
+    });
   }
-  return payload.csrfToken;
+  return csrfTokenPromise;
+}
+
+async function apiFetch(url, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
+  const headers = new Headers(options.headers || {});
+  if (!SAFE_METHODS.has(method)) {
+    headers.set("X-CSRFToken", await getCsrfToken());
+  }
+  return fetch(url, {
+    ...options,
+    headers,
+    credentials: options.credentials ?? "include",
+  });
 }
 
 async function refreshAccessToken() {
-  const csrfToken = await getCsrfToken();
   const { auth } = await getApiUrls();
-  const response = await fetch(auth.refresh, {
+  const response = await apiFetch(auth.refresh, {
     method: "POST",
-    headers: { Accept: "application/json", "X-CSRFToken": csrfToken },
-    credentials: "include",
+    headers: { Accept: "application/json" },
   });
   if (response.status === 401) return null;
   const payload = await readJsonResponse(response, "Could not restore your session");
@@ -205,7 +226,6 @@ function AuthDialog({ onClose, onSuccess, initialMode = "login" }) {
         if (password !== confirmPassword) throw new Error("Passwords do not match.");
       }
 
-      const csrfToken = await getCsrfToken();
       const { auth } = await getApiUrls();
       const endpoint = mode === "signup" ? auth.signup : auth.login;
       const body =
@@ -213,14 +233,12 @@ function AuthDialog({ onClose, onSuccess, initialMode = "login" }) {
           ? { email: trimmedEmail, password, confirm_password: confirmPassword }
           : { email: trimmedEmail, password };
 
-      const response = await fetch(endpoint, {
+      const response = await apiFetch(endpoint, {
         method: "POST",
         headers: {
           Accept: "application/json",
           "Content-Type": "application/json",
-          "X-CSRFToken": csrfToken,
         },
-        credentials: "include",
         body: JSON.stringify(body),
       });
 
@@ -413,6 +431,25 @@ function App() {
     setShowAuth(true);
   }
 
+  async function logout() {
+    if (!auth) return;
+    setError("");
+    try {
+      const { auth: endpoints } = await getApiUrls();
+      const response = await apiFetch(endpoints.logout, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${auth.access}`,
+        },
+      });
+      await readJsonResponse(response, "Could not sign out");
+      setAuth(null);
+    } catch (requestError) {
+      setError(requestError.message || "Could not sign out.");
+    }
+  }
+
   useEffect(() => {
     refreshAccessToken()
       .then((access) => { if (access) setAuth({ access, user: null }); })
@@ -477,7 +514,7 @@ function App() {
           ? h("button", {
               className: "button button-quiet",
               type: "button",
-              onClick: () => setAuth(null),
+              onClick: logout,
             }, "Sign out")
           : h("button", {
               className: "button button-primary",
