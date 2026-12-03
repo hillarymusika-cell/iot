@@ -124,13 +124,13 @@ After registering a device in the UI, add values into `sensor/moistureSensor/cre
 namespace credentials {
   const char wifi[] = "...";
   const char wifiPassword[] = "...";
-  const char server_url[] = "/api/sensors/readings/";
+  const char server_url[] = "http://<API-host>:8000/api/sensors/readings/";
   const char device_id[] = "<uuid>";
   const char device_token[] = "<token>";
 }
 ```
 
-For local HTTP testing, use the API server's LAN IP since `localhost` on the ESP32 refers to the device itself. A public Render API uses HTTPS and requires certificate-verified TLS in the firmware before using its URL.
+For local HTTP testing, use the API server's LAN IP since `localhost` on the ESP32 refers to the device itself. HTTPS requires defining `API_SERVER_ROOT_CA` in the private `credentials.h`; the firmware refuses HTTPS when no root CA is configured.
 
 ## Tests
 

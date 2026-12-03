@@ -96,5 +96,13 @@ Keep `credentials.h` private and set:
 - Device UUID.
 - Device token.
 
-`server_url` must be a full `http://` or `https://` URL. The ESP32's local IP is only its device address and is not used to construct the API URL. HTTP should be used only on a trusted network; use HTTPS with a validated server certificate when sending device credentials across untrusted networks. Do not commit `credentials.h` or reuse production credentials on multiple devices.
+`server_url` must be a full `http://` or `https://` URL. The ESP32's local IP is only its device address and is not used to construct the API URL. HTTP should be used only on a trusted network. HTTPS is rejected unless `API_SERVER_ROOT_CA` is defined in the private `credentials.h`; provide the PEM root CA there so the server certificate is validated before sending device credentials. Do not commit `credentials.h` or reuse production credentials on multiple devices.
+
+For HTTPS, define `API_SERVER_ROOT_CA` as a PEM string in `credentials.h`:
+
+```cpp
+#define API_SERVER_ROOT_CA R"EOF(-----BEGIN CERTIFICATE-----
+... trusted root CA certificate ...
+-----END CERTIFICATE-----)EOF"
+```
 

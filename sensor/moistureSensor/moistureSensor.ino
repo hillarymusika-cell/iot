@@ -168,13 +168,23 @@ bool sendSensorData(bool waterAvailable) {
   }
 
   const String server = credentials::server_url;
-  if (!server.startsWith("http://") && !server.startsWith("https://")) {
+  HTTPClient http;
+  bool httpStarted = false;
+  if (server.startsWith("https://")) {
+#if defined(API_SERVER_ROOT_CA)
+    httpStarted = http.begin(server, API_SERVER_ROOT_CA);
+#else
+    Serial.println(F("HTTPS requires API_SERVER_ROOT_CA in credentials.h"));
+    return false;
+#endif
+  } else if (server.startsWith("http://")) {
+    httpStarted = http.begin(server);
+  } else {
     Serial.println(F("Invalid server_url: use a complete http:// or https:// API URL"));
     return false;
   }
 
-  HTTPClient http;
-  if (!http.begin(server)) {
+  if (!httpStarted) {
     Serial.println(F("HTTP setup failed; check server_url"));
     return false;
   }
