@@ -1,6 +1,6 @@
 # ESP32 Firmware
 
-The firmware is in `sensor/moistureSensor/main.ino`. It reads soil moisture, controls irrigation and drainage, and sends telemetry to the Django API.
+The firmware sketch is `sensor/moistureSensor/moistureSensor.ino`. Its filename matches the sketch folder so Arduino CLI and Arduino IDE can compile it. It reads soil moisture, controls irrigation and drainage, and sends telemetry to the Django API.
 
 ## Pin assignment
 
@@ -22,7 +22,7 @@ The firmware uses a 12-bit ADC. Initial values are:
 | Dry | 4095 |
 | Wet | 700 |
 
-The raw ADC is sampled 20 times and averaged. It is then mapped from the dry/wet range to 0-100 percent and constrained to that range.
+The raw ADC is sampled 20 times and averaged. It is then mapped from the dry/wet range to 0-100 percent and constrained to that range. A reading near 4095 is valid dry-range data, not treated as a sensor fault.
 
 ## Control thresholds
 
@@ -33,7 +33,7 @@ The raw ADC is sampled 20 times and averaged. It is then mapped from the dry/wet
 | Start drainage | above 85% when sump water is available |
 | Stop drainage | 75% or maximum run time |
 
-Relays use active-low control. Safety delays prevent rapid pump starts and limit maximum irrigation and drainage durations.
+Relays use active-low control and are initialized off. A 30-second cooldown prevents rapid pump starts; irrigation also has a 60-second soak period and a 30-second maximum run time. Drainage has a 60-second maximum run time. Control is checked approximately once per second.
 
 ## Sensor-to-pump flow
 
@@ -41,9 +41,7 @@ Relays use active-low control. Safety delays prevent rapid pump starts and limit
 flowchart TD
     Start([Loop]) --> Sample[Sample ADC 20 times]
     Sample --> Average[Calculate average]
-    Average --> Fault{ADC above 4000?}
-    Fault -->|Yes| StopAll[Stop pumps and wait]
-    Fault -->|No| Percent[Map value to 0-100 percent]
+    Average --> Percent[Map value to 0-100 percent]
     Percent --> State{Current pump state}
     State -->|Irrigation| IrrigateStop{Moisture >= 60% or timeout?}
     IrrigateStop -->|Yes| StopIrrigation[Stop irrigation]
@@ -54,7 +52,7 @@ flowchart TD
     State -->|Idle| IdleDecision{Too wet or too dry?}
     IdleDecision -->|Too wet| StartDrain[Start drainage]
     IdleDecision -->|Too dry| StartIrrigation[Start irrigation]
-    IdleDecision -->|Normal| Wait[Wait 10 seconds]
+    IdleDecision -->|Normal| Wait[Wait 1 second]
     StopIrrigation --> Telemetry
     ContinueIrrigation --> Telemetry
     StopDrain --> Telemetry
@@ -69,13 +67,14 @@ flowchart TD
 
 ## Telemetry payload
 
-The firmware sends a JSON request containing moisture and actuator state. The API currently validates and persists moisture, temperature, and humidity; actuator fields are not part of the sensor model.
+The firmware sends moisture and actuator state from the same sample used for control. Temperature and humidity are optional and omitted.
 
 ```json
 {
   "moisture": 42.5,
-  "temperature": null,
-  "humidity": null
+  "irrigation_pump": false,
+  "drain_pump": false,
+  "sump_water": true
 }
 ```
 
@@ -89,24 +88,13 @@ Content-Type: application/json
 
 ## Provisioning
 
-Create `credentials.h` from a private template and set:
+Keep `credentials.h` private and set:
 
 - Wi-Fi SSID.
 - Wi-Fi password.
-- API host.
-- Server path.
+- `server_url` to the complete API URL, including scheme, host, port if needed, and path. For example: `http://<API-host>:8000/api/sensors/readings/`.
 - Device UUID.
 - Device token.
 
-Do not commit `credentials.h` or reuse production credentials on multiple devices.
-
-## Firmware implementation status
-
-Before compiling or deploying, review these items:
-
-- `WiFi.localIP()` is the ESP32 address, not necessarily the API server address.
-- Some relay expressions contain inconsistent array indexing.
-- `floatPin` is declared with one array element but the code contains `[1]` in one location.
-- `moisture = readSensorData()` is inconsistent with the current `readSensorData()` return type.
-- Merge or compile errors can hide the valid control logic.
+`server_url` must be a full `http://` or `https://` URL. The ESP32's local IP is only its device address and is not used to construct the API URL. HTTP should be used only on a trusted network; use HTTPS with a validated server certificate when sending device credentials across untrusted networks. Do not commit `credentials.h` or reuse production credentials on multiple devices.
 

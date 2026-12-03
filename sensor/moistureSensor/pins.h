@@ -2,12 +2,12 @@
 #define PINS_H
 
 namespace pins {
-  const int badResponseLed[] = {15};
-  const int goodResponseLed[] = {2};
-  const int floatPin[] ={25};
-  const int moistureSensorPin[] = {34}; 
-  const int drainageRelay[] = {26};
-  const int irrigationRelay[]={27};
+constexpr int faultLed = 15;
+constexpr int statusLed = 2;
+constexpr int floatSwitch = 25;
+constexpr int moistureSensor = 34;
+constexpr int drainageRelay = 26;
+constexpr int irrigationRelay = 27;
 }
 
 #endif
