@@ -5,8 +5,10 @@ from django.shortcuts import render
 from django.urls import include, path, reverse
 
 
+
+
 def health(_request):
-    return JsonResponse({"status": "ok"})
+    return JsonResponse({"status":200})
 
 
 def home(request):

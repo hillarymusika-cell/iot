@@ -1,12 +1,17 @@
 import { createElement as h, useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
+<<<<<<< HEAD
 const localHosts = ["localhost", "127.0.0.1","192.168.100.63"];
 const defaultApiBase = localHosts.includes(window.location.hostname)
   ? `http://${window.location.hostname}:8000`
   : window.location.protocol === "file:"
     ? "http://localhost:8000"
     : "https://firmwarebackend.onrender.com";
+=======
+// Always target the hosted API. Override with window.IOT_API_BASE if needed.
+const defaultApiBase = "https://firmwarebackend.onrender.com";
+>>>>>>> 832f86d6f1542b9167566c8fa402aaca41023a56
 const API_BASE = (window.IOT_API_BASE || defaultApiBase).replace(/\/$/, "");
 const API_ROOT = `${API_BASE}/api/`;
 const initialAuthMode = new URLSearchParams(window.location.search).get("auth") === "signup" ? "signup" : "login";
@@ -59,7 +64,6 @@ async function readJsonResponse(response, operation) {
       `${operation} (${response.status}) returned a non-JSON response.${hint}`,
     );
   }
-
   let payload;
   try {
     payload = await response.json();
@@ -117,7 +121,6 @@ function normalizeReadings(payload) {
   if (!Array.isArray(rows)) {
     throw new Error("The readings endpoint returned an unexpected response.");
   }
-
   return rows
     .map((row) => ({
       value: Number(row.moisturereading ?? row.moisture_reading ?? row.moisture),
@@ -149,6 +152,8 @@ function Icon({ name }) {
     arrow: "M7 17 17 7M7 7h10v10",
     close: "m6 6 12 12M18 6 6 18",
     copy: "M8 8V4h12v12h-4M4 8h12v12H4z",
+    eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+    eyeOff: "M3 3l18 18M10.5 10.6A3 3 0 0 0 13.4 13.5M7 7.2C4.4 8.6 2.8 10.7 2 12c0 0 3.5 7 10 7 1.8 0 3.4-.4 4.7-1M14.1 9.1C15.3 9.9 16 11 16 12a4 4 0 0 1-4 4c-.7 0-1.3-.1-1.9-.4M9.9 5.1C10.6 5 11.3 5 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.3 3.1",
   };
   return h(
     "svg",
@@ -163,6 +168,171 @@ function Icon({ name }) {
       viewBox: "0 0 24 24",
     },
     h("path", { d: paths[name] }),
+  );
+}
+
+function AuthDialog({ onClose, onSuccess, initialMode = "login" }) {
+  const [mode, setMode] = useState(initialMode);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function authenticate(event) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const trimmedEmail = email.trim();
+      if (!trimmedEmail) throw new Error("Enter your email address.");
+      if (!password) throw new Error("Enter your password.");
+      if (mode === "signup") {
+        if (password.length < 8) throw new Error("Password must be at least 8 characters.");
+        if (password !== confirmPassword) throw new Error("Passwords do not match.");
+      }
+
+      const csrfToken = await getCsrfToken();
+      const { auth } = await getApiUrls();
+      const endpoint = mode === "signup" ? auth.signup : auth.login;
+      const body =
+        mode === "signup"
+          ? { email: trimmedEmail, password, confirm_password: confirmPassword }
+          : { email: trimmedEmail, password };
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+
+      const payload = await readJsonResponse(
+        response,
+        mode === "signup" ? "Could not create your account" : "Could not sign in",
+      );
+      if (!payload.access) {
+        throw new Error(
+          responseError(
+            payload,
+            `Could not ${mode === "signup" ? "create your account" : "sign in"} (${response.status}).`,
+          ),
+        );
+      }
+      onSuccess({ access: payload.access, user: payload.user || null });
+    } catch (requestError) {
+      setError(requestError.message || "Authentication failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function passwordField({ id, label, value, onChange, autoComplete, show, onToggle }) {
+    return [
+      h("label", { className: "field-label", htmlFor: id, key: `${id}-label` }, label),
+      h("div", { className: "password-field", key: `${id}-wrap` },
+        h("input", {
+          autoComplete,
+          className: "text-input password-input",
+          id,
+          onChange: (event) => onChange(event.target.value),
+          required: true,
+          type: show ? "text" : "password",
+          value,
+        }),
+        h("button", {
+          "aria-label": show ? "Hide password" : "Show password",
+          className: "password-toggle",
+          onClick: (event) => {
+            event.preventDefault();
+            onToggle(!show);
+          },
+          type: "button",
+        }, h(Icon, { name: show ? "eyeOff" : "eye" })),
+      ),
+    ];
+  }
+
+  return h("div", {
+    className: "modal-backdrop",
+    onMouseDown: (event) => {
+      if (event.target === event.currentTarget) onClose();
+    },
+  },
+    h("section", {
+      className: "dialog",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-labelledby": "auth-title",
+    },
+      h("button", {
+        className: "icon-button dialog-close",
+        type: "button",
+        onClick: onClose,
+        "aria-label": "Close",
+      }, h(Icon, { name: "close" })),
+      h("p", { className: "eyebrow" }, "YOUR FIELDNOTE ACCOUNT"),
+      h("h2", { id: "auth-title" }, mode === "signup" ? "Create an account" : "Sign in"),
+      h("p", { className: "dialog-copy" }, "Sign in to create and manage sensor devices."),
+      h("form", { onSubmit: authenticate },
+        h("label", { className: "field-label", htmlFor: "auth-email" }, "Email"),
+        h("input", {
+          autoComplete: "email",
+          autoFocus: true,
+          className: "text-input",
+          id: "auth-email",
+          onChange: (event) => setEmail(event.target.value),
+          required: true,
+          type: "email",
+          value: email,
+        }),
+        ...passwordField({
+          id: "auth-password",
+          label: "Password",
+          value: password,
+          onChange: setPassword,
+          autoComplete: mode === "signup" ? "new-password" : "current-password",
+          show: showPassword,
+          onToggle: setShowPassword,
+        }),
+        mode === "signup"
+          ? passwordField({
+              id: "auth-confirm-password",
+              label: "Confirm password",
+              value: confirmPassword,
+              onChange: setConfirmPassword,
+              autoComplete: "new-password",
+              show: showConfirmPassword,
+              onToggle: setShowConfirmPassword,
+            })
+          : null,
+        error && h("p", { className: "form-error", role: "alert" }, error),
+        h("button", {
+          className: "button button-primary full-button",
+          type: "submit",
+          disabled: busy,
+        }, busy ? "Please wait…" : mode === "signup" ? "Create account" : "Sign in"),
+      ),
+      h("button", {
+        className: "auth-switch",
+        type: "button",
+        onClick: () => {
+          setMode(mode === "signup" ? "login" : "signup");
+          setPassword("");
+          setConfirmPassword("");
+          setShowPassword(false);
+          setShowConfirmPassword(false);
+          setError("");
+        },
+      }, mode === "signup" ? "Already have an account? Sign in" : "Do not have account? Create an account"),
+    ),
   );
 }
 
@@ -181,8 +351,9 @@ function MoistureChart({ readings }) {
   });
   const line = points.map((point) => `${point.x},${point.y}`).join(" ");
   const area = `${inset.left},${height - inset.bottom} ${line} ${width - inset.right},${height - inset.bottom}`;
-  const latest = readings[readings.length - 1];
+  const latest = points[points.length - 1];
   const first = readings[0];
+  const lastReading = readings[readings.length - 1];
 
   return h("div", { className: "chart-wrap" },
     h("div", { className: "chart-axis-labels", "aria-hidden": "true" },
@@ -193,7 +364,7 @@ function MoistureChart({ readings }) {
     h("svg", {
       className: "chart",
       role: "img",
-      "aria-label": `Moisture readings over time. Latest reading ${latest.value}.`,
+      "aria-label": `Moisture readings over time. Latest reading ${lastReading.value}.`,
       viewBox: `0 0 ${width} ${height}`,
       preserveAspectRatio: "none",
     },
@@ -210,212 +381,7 @@ function MoistureChart({ readings }) {
     ),
     h("div", { className: "chart-dates" },
       h("span", null, formatTime(first.time, { month: "short", day: "numeric" })),
-      h("span", null, formatTime(latest.time, { month: "short", day: "numeric" })),
-    ),
-  );
-}
-
-function AuthDialog({ onClose, onSuccess, initialMode = "login" }) {
-  const [mode, setMode] = useState(initialMode);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function authenticate(event) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      if (mode === "signup" && password !== confirmPassword) {
-        throw new Error("Passwords do not match.");
-      }
-      const csrfToken = await getCsrfToken();
-      const { auth } = await getApiUrls();
-      const response = await fetch(auth[mode === "signup" ? "signup" : "login"], {
-        method: "POST",
-        headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRFToken": csrfToken },
-        credentials: "include",
-        body: JSON.stringify({
-          email: email.trim(),
-          password,
-          confirm_password: confirmPassword,
-        }),
-      });
-      const payload = await readJsonResponse(response, mode === "signup" ? "Could not create your account" : "Could not sign in");
-      if (!payload.access) {
-        throw new Error(responseError(payload, `Could not ${mode === "signup" ? "create your account" : "sign in"} (${response.status}).`));
-      }
-      onSuccess({ access: payload.access, user: payload.user || null });
-    } catch (requestError) {
-      setError(requestError.message || "Authentication failed. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return h("div", { className: "modal-backdrop", onMouseDown: (event) => {
-    if (event.target === event.currentTarget) onClose();
-  } },
-    h("section", { className: "dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": "auth-title" },
-      h("button", { className: "icon-button dialog-close", type: "button", onClick: onClose, "aria-label": "Close" },
-        h(Icon, { name: "close" }),
-      ),
-      h("p", { className: "eyebrow" }, "YOUR FIELDNOTE ACCOUNT"),
-      h("h2", { id: "auth-title" }, mode === "signup" ? "Create an account" : "Sign in"),
-      h("p", { className: "dialog-copy" }, "Sign in to create and manage sensor devices."),
-      h("form", { onSubmit: authenticate },
-        h("label", { className: "field-label", htmlFor: "auth-email" }, "Email"),
-        h("input", {
-          autoComplete: "email",
-          autoFocus: true,
-          className: "text-input",
-          id: "auth-email",
-          onChange: (event) => setEmail(event.target.value),
-          required: true,
-          type: "email",
-          value: email,
-        }),
-        h("label", { className: "field-label", htmlFor: "auth-password" }, "Password"),
-        h("input", {
-          autoComplete: mode === "signup" ? "new-password" : "current-password",
-          className: "text-input",
-          id: "auth-password",
-          onChange: (event) => setPassword(event.target.value),
-          required: true,
-          type: "password",
-          value: password,
-        }),
-        mode === "signup" && [
-          h("label", { className: "field-label", htmlFor: "auth-confirm-password", key: "confirm-label" }, "Confirm password"),
-          h("input", {
-            autoComplete: "new-password",
-            className: "text-input",
-            id: "auth-confirm-password",
-            key: "confirm-input",
-            onChange: (event) => setConfirmPassword(event.target.value),
-            required: true,
-            type: "password",
-            value: confirmPassword,
-          }),
-        ],
-        error && h("p", { className: "form-error", role: "alert" }, error),
-        h("button", { className: "button button-primary full-button", type: "submit", disabled: busy },
-          busy ? "Please wait…" : mode === "signup" ? "Create account" : "Sign in",
-        ),
-      ),
-      h("button", {
-        className: "auth-switch",
-        type: "button",
-        onClick: () => {
-          setMode(mode === "signup" ? "login" : "signup");
-          setPassword("");
-          setConfirmPassword("");
-          setError("");
-        },
-      }, mode === "signup" ? "Already have an account? Sign in" : "New to Fieldnote? Create an account"),
-    ),
-  );
-}
-
-function RegistrationDialog({ accessToken, refreshAccess, onClose, onUnauthenticated }) {
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [device, setDevice] = useState(null);
-  const [copied, setCopied] = useState(false);
-
-  async function register(event) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      let token = accessToken;
-      const { devices } = await getApiUrls();
-      let response = await fetch(devices, {
-        method: "POST",
-        headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        credentials: "include",
-        body: JSON.stringify({ name: name.trim() }),
-      });
-      if (response.status === 401) {
-        token = await refreshAccess();
-        if (!token) {
-          onUnauthenticated();
-          return;
-        }
-        response = await fetch(devices, {
-          method: "POST",
-          headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          credentials: "include",
-          body: JSON.stringify({ name: name.trim() }),
-        });
-      }
-      const payload = await readJsonResponse(response, "Registration failed");
-      if (!payload.device_id || !payload.token) {
-        throw new Error("The server response did not include device credentials.");
-      }
-      setDevice(payload);
-    } catch (requestError) {
-      setError(requestError.message || "Could not register this device.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function copyCredentials() {
-    try {
-      await navigator.clipboard.writeText(`Device ID: ${device.device_id}\nToken: ${device.token}`);
-      setCopied(true);
-    } catch {
-      setError("Clipboard access was unavailable. Copy the credentials manually.");
-    }
-  }
-
-  return h("div", { className: "modal-backdrop", onMouseDown: (event) => {
-    if (event.target === event.currentTarget) onClose();
-  } },
-    h("section", { className: "dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": "dialog-title" },
-      h("button", { className: "icon-button dialog-close", type: "button", onClick: onClose, "aria-label": "Close" },
-        h(Icon, { name: "close" }),
-      ),
-      device
-        ? h("div", { className: "credentials" },
-            h("div", { className: "success-mark" }, "✓"),
-            h("p", { className: "eyebrow" }, "Device ready"),
-            h("h2", { id: "dialog-title" }, "Save these credentials"),
-            h("p", { className: "dialog-copy" }, "The token is shown only once. Add both values to your sensor configuration."),
-            h("label", { className: "credential-label" }, "Device ID"),
-            h("code", { className: "credential-value" }, device.device_id),
-            h("label", { className: "credential-label" }, "Device token"),
-            h("code", { className: "credential-value" }, device.token),
-            error && h("p", { className: "form-error", role: "alert" }, error),
-            h("button", { className: "button button-primary full-button", type: "button", onClick: copyCredentials },
-              h(Icon, { name: "copy" }), copied ? "Copied credentials" : "Copy credentials",
-            ),
-          )
-        : h("form", { onSubmit: register },
-            h("p", { className: "eyebrow" }, "Device setup"),
-            h("h2", { id: "dialog-title" }, "Register a sensor"),
-            h("p", { className: "dialog-copy" }, "Create a device identity for a moisture sensor to send readings to this dashboard."),
-            h("label", { className: "field-label", htmlFor: "device-name" }, "Device name"),
-            h("input", {
-              autoFocus: true,
-              autoComplete: "off",
-              className: "text-input",
-              id: "device-name",
-              maxLength: 50,
-              onChange: (event) => setName(event.target.value),
-              placeholder: "e.g. Greenhouse sensor",
-              required: true,
-              value: name,
-            }),
-            error && h("p", { className: "form-error", role: "alert" }, error),
-            h("button", { className: "button button-primary full-button", type: "submit", disabled: busy },
-              busy ? "Registering…" : "Create device",
-            ),
-          ),
+      h("span", null, formatTime(lastReading.time, { month: "short", day: "numeric" })),
     ),
   );
 }
@@ -423,78 +389,37 @@ function RegistrationDialog({ accessToken, refreshAccess, onClose, onUnauthentic
 function App() {
   const [readings, setReadings] = useState([]);
   const [analytics, setAnalytics] = useState(null);
-  const [analyticsEndpoint, setAnalyticsEndpoint] = useState("");
   const [loading, setLoading] = useState(true);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [error, setError] = useState("");
   const [analyticsError, setAnalyticsError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
-  const [showRegistration, setShowRegistration] = useState(false);
   const [showAuth, setShowAuth] = useState(openSignupFromUrl);
   const [authMode, setAuthMode] = useState(initialAuthMode);
   const [auth, setAuth] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
-
-  useEffect(() => {
-    refreshAccessToken()
-      .then((access) => { if (access) setAuth({ access, user: null }); })
-      .catch(() => setAuth(null))
-      .finally(() => setAuthLoading(false));
-  }, []);
-
-  async function refreshCurrentAccess() {
-    try {
-      const access = await refreshAccessToken();
-      if (access) setAuth((current) => current ? { ...current, access } : { access, user: null });
-      return access;
-    } catch {
-      setAuth(null);
-      return null;
-    }
-  }
-
-  function openDeviceRegistration() {
-    if (auth?.access) setShowRegistration(true);
-    else openAuth("login");
-  }
 
   function openAuth(mode) {
     setAuthMode(mode);
     setShowAuth(true);
   }
 
-  async function signOut() {
-    try {
-      const csrfToken = await getCsrfToken();
-      const { auth: authUrls } = await getApiUrls();
-      const response = await fetch(authUrls.logout, {
-        method: "POST",
-        headers: { Accept: "application/json", "X-CSRFToken": csrfToken, Authorization: `Bearer ${auth.access}` },
-        credentials: "include",
-      });
-      if (!response.ok && response.status !== 401) {
-        await readJsonResponse(response, "Could not sign out");
-      }
-    } catch (requestError) {
-      setError(requestError.message || "Could not sign out. Please try again.");
-      return;
-    }
-    setAuth(null);
-  }
+  useEffect(() => {
+    refreshAccessToken()
+      .then((access) => { if (access) setAuth({ access, user: null }); })
+      .catch(() => setAuth(null));
+  }, []);
 
   const loadReadings = useCallback(async () => {
+    setLoading(true);
+    setError("");
     try {
-      const { readings } = await getApiUrls();
-      const response = await fetch(readings, {
-        headers: { Accept: "application/json" },
-        cache: "no-store",
-      });
+      const { readings: readingsUrl } = await getApiUrls();
+      const response = await fetch(readingsUrl, { headers: { Accept: "application/json" } });
       const payload = await readJsonResponse(response, "Could not load readings");
       setReadings(normalizeReadings(payload));
-      setError("");
-      setLastUpdated(new Date());
-    } catch (requestError) {
-      setError(requestError.message || "Could not connect to the readings service.");
+      setLastUpdated(new Date().toISOString());
+    } catch (err) {
+      setError(err.message || "Could not load readings.");
     } finally {
       setLoading(false);
     }
@@ -502,21 +427,14 @@ function App() {
 
   const loadAnalytics = useCallback(async () => {
     setAnalyticsLoading(true);
+    setAnalyticsError("");
     try {
-      const { analytics: endpoint } = await getApiUrls();
-      setAnalyticsEndpoint(new URL(endpoint).pathname);
-      const response = await fetch(endpoint, {
-        headers: { Accept: "application/json" },
-        cache: "no-store",
-      });
+      const { analytics: analyticsUrl } = await getApiUrls();
+      const response = await fetch(analyticsUrl, { headers: { Accept: "application/json" } });
       const payload = await readJsonResponse(response, "Could not load analytics");
-      if (!payload || !Number.isFinite(payload.sample_count) || !payload.moisture) {
-        throw new Error("The analytics endpoint returned an unexpected response.");
-      }
       setAnalytics(payload);
-      setAnalyticsError("");
-    } catch (requestError) {
-      setAnalyticsError(requestError.message || "Could not connect to the serevre!.");
+    } catch (err) {
+      setAnalyticsError(err.message || "Could not load analytics.");
     } finally {
       setAnalyticsLoading(false);
     }
@@ -524,172 +442,63 @@ function App() {
 
   useEffect(() => {
     loadReadings();
-    const interval = window.setInterval(loadReadings, 30_000);
-    return () => window.clearInterval(interval);
-  }, [loadReadings]);
-
-  useEffect(() => {
     loadAnalytics();
-    const interval = window.setInterval(loadAnalytics, 30_000);
-    return () => window.clearInterval(interval);
-  }, [loadAnalytics]);
-
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("view") !== "analytics") return undefined;
-    const frame = window.requestAnimationFrame(() => {
-      document.getElementById("analytics")?.scrollIntoView({ behavior: "smooth" });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, []);
+    const id = setInterval(() => {
+      loadReadings();
+      loadAnalytics();
+    }, 30000);
+    return () => clearInterval(id);
+  }, [loadReadings, loadAnalytics]);
 
   const latest = readings[readings.length - 1];
-  const previous = readings.length > 1 ? readings[readings.length - 2] : null;
-  const change = latest && previous ? latest.value - previous.value : null;
-  const updatedLabel = useMemo(
-    () => lastUpdated ? formatTime(lastUpdated, { hour: "numeric", minute: "2-digit" }) : "Waiting for data",
-    [lastUpdated],
-  );
+  const updatedLabel = lastUpdated
+    ? formatTime(lastUpdated, { hour: "numeric", minute: "2-digit", second: "2-digit" })
+    : "—";
 
-  return h("main", { className: "page-shell" },
+  return h("main", { className: "app" },
     h("header", { className: "topbar" },
-      h("a", { className: "brand", href: "/", "aria-label": "Apex home" },
+      h("div", { className: "brand" },
         h("span", { className: "brand-mark" }, h(Icon, { name: "leaf" })),
-        h("span", null, "Apex", h("small", null, "SENSOR STUDIO")),
+        h("strong", null, "apex"),
       ),
-      h("nav", { className: "topbar-actions", "aria-label": "Dashboard actions" },
-        h("span", { className: "connection-label" },
-          h("span", { className: `status-dot${error ? " status-dot-error" : ""}` }),
-          error ? "Connection issue" : "Live connection",
-        ),
-        auth?.access
-          ? h("div", { className: "account-actions" },
-              h("span", { className: "account-label" }, auth.user?.email || "Signed in"),
-              h("button", { className: "button button-outline", type: "button", onClick: openDeviceRegistration }, "＋  Add a device"),
-              h("button", { className: "button button-quiet", type: "button", onClick: signOut }, "Sign out"),
-            )
+      h("div", { style: { display: "flex", gap: "0.5rem", alignItems: "center" } },
+        h("span", { className: "badge" }, "SENSOR STUDIO"),
+        auth
+          ? h("button", {
+              className: "button button-quiet",
+              type: "button",
+              onClick: () => setAuth(null),
+            }, "Sign out")
           : h("button", {
-              className: "button button-outline",
+              className: "button button-primary",
               type: "button",
               onClick: () => openAuth("login"),
-              disabled: authLoading,
-              "aria-label": "Sign in to add a device",
-            },
-              authLoading ? "Checking…" : "Sign in",
-            ),
+            }, "Sign in"),
       ),
     ),
-    h("section", { className: "intro", id: "top" },
-      h("div", null,
-        h("p", { className: "eyebrow" }, "YOUR GROWING SPACE"),
-        h("h1", null, "Moisture, ", h("em", null, "in focus.")),
-        h("p", { className: "intro-copy" }, "A illustration of what soil needs, right when required."),
-        h("div", { className: "intro-actions" },
-          auth?.access
-            ? h("button", { className: "button button-primary", type: "button", onClick: openDeviceRegistration }, "Add a device")
-            : h("button", { className: "button button-primary", type: "button", onClick: () => openAuth("signup") }, "Create account"),
-          h("a", { className: "button button-outline", href: "#analytics" }, "View analytics"),
-        ),
+    error && h("p", { className: "form-error", role: "alert" }, error),
+    h("section", { className: "hero-metrics" },
+      h("div", { className: "metric" },
+        h("p", { className: "eyebrow" }, "LATEST MOISTURE"),
+        h("p", { className: "metric-value" }, latest ? formatMetric(latest.value, "%") : "—"),
+        h("p", { className: "metric-sub" }, latest?.time ? formatTime(latest.time, { dateStyle: "medium", timeStyle: "short" }) : "Waiting for data"),
       ),
-      h("div", { className: "intro-decoration", "aria-hidden": "true" },
-        h("span", { className: "sun-disc" }),
-        h("span", { className: "plant-stem" }),
-        h("span", { className: "plant-leaf leaf-one" }),
-        h("span", { className: "plant-leaf leaf-two" }),
-        h("span", { className: "plant-leaf leaf-three" }),
-        h("span", { className: "pot" }),
+      h("div", { className: "metric" },
+        h("p", { className: "eyebrow" }, "READINGS"),
+        h("p", { className: "metric-value" }, String(readings.length)),
+        h("p", { className: "metric-sub" }, "samples in view"),
+      ),
+      h("div", { className: "metric" },
+        h("p", { className: "eyebrow" }, "ANALYTICS"),
+        h("p", { className: "metric-value" }, analytics ? formatMetric(Number(analytics.average ?? analytics.avg), "%") : "—"),
+        h("p", { className: "metric-sub" }, analyticsError || (analyticsLoading ? "Loading…" : "average")),
       ),
     ),
-    error && h("div", { className: "notice", role: "alert" },
-      h("span", null, error),
-      h("button", { className: "notice-action", type: "button", onClick: loadReadings }, "Try again"),
-    ),
-    h("section", { className: "overview-grid", "aria-label": "Sensor overview" },
-      h("article", { className: "reading-card" },
-        h("div", { className: "card-heading" },
-          h("div", null, h("p", { className: "eyebrow" }, "CURRENT MOISTURE"), h("h2", null, "Soil reading")),
-          h("span", { className: "reading-icon" }, h(Icon, { name: "leaf" })),
-        ),
-        loading && readings.length === 0
-          ? h("p", { className: "loading-value", "aria-live": "polite" }, "Loading…")
-          : latest
-            ? h("div", { className: "reading-value" },
-                h("strong", null, latest.value.toLocaleString(undefined, { maximumFractionDigits: 1 })),
-                h("span", null, "%"),
-              )
-            : h("div", { className: "empty-reading" }, "No readings yet", h("span", null, "Connect a sensor to see live data.")),
-        h("div", { className: "card-footer" },
-          h("span", null, latest?.time ? `Recorded ${formatTime(latest.time, { hour: "numeric", minute: "2-digit" })}` : "Updates every 30 seconds"),
-          h("span", { className: "live-pill" },
-            h("span", { className: `status-dot${error ? " status-dot-error" : ""}` }),
-            error ? "PAUSED" : "LIVE",
-          ),
-        ),
-      ),
-      h("article", { className: "detail-card" },
-        h("p", { className: "eyebrow change-label" }, "LATEST CHANGE"),
-        h("div", { className: "detail-value change-value" }, change === null ? "—" : `${change > 0 ? "+" : ""}${change.toLocaleString(undefined, { maximumFractionDigits: 1 })}%`),
-        h("p", { className: "detail-caption change-caption" }, "Compared with the previous reading"),
-        h("div", { className: "detail-divider" }),
-        h("p", { className: "eyebrow sync-label" }, "LAST SYNC"),
-        h("div", { className: "detail-value detail-time sync-value" }, updatedLabel),
-        h("p", { className: "detail-caption sync-caption" }, "Automatic refresh every 30 seconds"),
-      ),
-    ),
-    h("section", { className: "analytics-card", id: "analytics", "aria-labelledby": "analytics-title" },
-      h("div", { className: "analytics-heading" },
-        h("div", null,
-          h("p", { className: "eyebrow" }, "LIVE SUMMARY"),
-          h("h2", { id: "analytics-title" }, "Analytics"),
-          h("p", { className: "analytics-caption" },
-            analytics ? `Last ${analytics.window_hours} hours · ${analytics.sample_count} samples` : "Sensor averages and ranges",
-          ),
-        ),
-        h("div", { className: "endpoint-chip", "aria-label": `Analytics endpoint: ${analyticsEndpoint || "loading"}` },
-          h("span", null, "GET"),
-          h("code", null, analyticsEndpoint || "Resolving endpoint…"),
-        ),
-      ),
-      analyticsError
-        ? h("div", { className: "analytics-error", role: "alert" },
-            h("span", null, analyticsError),
-            h("button", { className: "notice-action", type: "button", onClick: loadAnalytics }, "Try again"),
-          )
-        : h("div", { className: "analytics-grid" },
-            h("article", { className: "analytics-metric" },
-              h("span", null, "Average moisture"),
-              h("strong", null, analyticsLoading && !analytics ? "Loading…" : formatMetric(analytics?.moisture?.avg, "%")),
-            ),
-            h("article", { className: "analytics-metric" },
-              h("span", null, "Moisture range"),
-              h("strong", null,
-                analyticsLoading && !analytics
-                  ? "Loading…"
-                  : analytics?.moisture?.min == null || analytics?.moisture?.max == null
-                    ? "—"
-                    : `${formatMetric(analytics.moisture.min)}–${formatMetric(analytics.moisture.max)}%`,
-              ),
-            ),
-            h("article", { className: "analytics-metric" },
-              h("span", null, "Average temperature"),
-              h("strong", null, analyticsLoading && !analytics ? "Loading…" : formatMetric(analytics?.temperature_avg, "°")),
-            ),
-            h("article", { className: "analytics-metric" },
-              h("span", null, "Average humidity"),
-              h("strong", null, analyticsLoading && !analytics ? "Loading…" : formatMetric(analytics?.humidity_avg, "%")),
-            ),
-          ),
-      h("div", { className: "analytics-footer" },
-        h("span", null, "Refreshes automatically every 30 seconds"),
-        h("button", { className: "button button-quiet", type: "button", onClick: loadAnalytics, disabled: analyticsLoading },
-          h(Icon, { name: "refresh" }), analyticsLoading ? "Loading values…" : "Refresh analytics",
-        ),
-      ),
-    ),
-    h("section", { className: "history-card", "aria-labelledby": "history-title" },
+    h("section", { className: "history-card" },
       h("div", { className: "section-heading" },
         h("div", null,
           h("p", { className: "eyebrow" }, "RECENT ACTIVITY"),
-          h("h2", { id: "history-title" }, "Moisture history"),
+          h("h2", null, "Moisture history"),
         ),
         h("button", { className: "button button-quiet", type: "button", onClick: loadReadings, disabled: loading },
           h(Icon, { name: "refresh" }), loading ? "Refreshing…" : "Refresh",
@@ -698,20 +507,12 @@ function App() {
       readings.length > 1
         ? h(MoistureChart, { readings })
         : h("div", { className: "chart-empty" },
-            h("div", { className: "chart-empty-mark" }, h(Icon, { name: "leaf" })),
-            h("strong", null, loading ? "Syncing readings from server..." : "Iot anlytics chart starts here"),
-            h("span", null, loading ? "Connecting to  sensor…" : "Waiting for sensor readinds"),
+            h("strong", null, loading ? "Syncing readings…" : "No readings yet"),
+            h("span", null, "Waiting for sensor data from the API"),
           ),
-      h("div", { className: "history-summary" },
-        h("span", null, `${readings.length} ${readings.length === 1 ? "reading" : "readings"} available`),
-        h("a", { href: "#devices", onClick: (event) => {
-          event.preventDefault();
-          openDeviceRegistration();
-        } }, "Manage sensors ", h(Icon, { name: "arrow" })),
-      ),
     ),
-    h("footer", { className: "footer", id: "devices" },
-      h("span", null, "FIELDNOTE · SOIL MOISTURE MONITORING"),
+    h("footer", { className: "footer" },
+      h("span", null, "API · https://firmwarebackend.onrender.com"),
       h("span", null, "Last checked ", updatedLabel),
     ),
     showAuth && h(AuthDialog, {
@@ -720,17 +521,6 @@ function App() {
       onSuccess: (session) => {
         setAuth(session);
         setShowAuth(false);
-        setShowRegistration(true);
-      },
-    }),
-    showRegistration && auth?.access && h(RegistrationDialog, {
-      accessToken: auth.access,
-      refreshAccess: refreshCurrentAccess,
-      onClose: () => setShowRegistration(false),
-      onUnauthenticated: () => {
-        setAuth(null);
-        setShowRegistration(false);
-        openAuth("login");
       },
     }),
   );
