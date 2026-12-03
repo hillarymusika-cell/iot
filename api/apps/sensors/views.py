@@ -28,7 +28,8 @@ class ReadingListIngestView(APIView):
         device_id = request.query_params.get("device_id")
         if device_id:
             qs = qs.filter(device_id=device_id)
-        qs = list(qs[:500])
+        qs = list(qs.order_by("-recorded_at")[:500])
+        qs.reverse()
         data = SensorReadingSerializer(qs, many=True).data
         return Response(data)
 

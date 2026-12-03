@@ -4,7 +4,7 @@ The dashboard is React 18 loaded through an ESM import map and served by nginx.
 
 ## API origin
 
-`frontend/index.html` sets `window.IOT_API_BASE`. The JavaScript module uses a runtime override or the configured hosted API origin.
+`frontend/index.html` sets `window.IOT_API_BASE`. Local hosts served on port `8080` target the API on port `8000`; other hosts use the hosted API default. Set `window.IOT_API_BASE` before the app module loads to override it.
 
 ## Request flow
 
@@ -29,6 +29,7 @@ sequenceDiagram
 - Login and signup dialog.
 - Device registration.
 - Moisture chart.
+- Latest irrigation-pump, drain-pump, and sump-water status.
 - Analytics summaries.
 - Device credential display and copy.
 - Polling for new readings.

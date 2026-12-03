@@ -24,9 +24,17 @@
         }
       }
     </script>
-    <!-- Pin API origin before the app module loads (fixes empty API_BASE on hosted frontend). -->
+    <!-- Pin the API origin before the app module loads; allow local and runtime overrides. -->
     <script>
-      window.IOT_API_BASE = window.IOT_API_BASE || "https://firmwarebackend.onrender.com";
+      const localHosts = ["localhost", "127.0.0.1"];
+      const isLocal = location.protocol === "file:" ||
+        localHosts.includes(location.hostname) ||
+        location.port === "8080";
+      const localApi = location.protocol === "file:"
+        ? "http://localhost:8000"
+        : `${location.protocol}//${location.hostname}:8000`;
+      window.IOT_API_BASE = window.IOT_API_BASE ||
+        (isLocal ? localApi : "https://firmwarebackend.onrender.com");
     </script>
     <title>Apex Sensor Studio</title>
   </head>

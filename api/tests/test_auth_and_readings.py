@@ -1,12 +1,24 @@
+from datetime import timedelta
+from unittest.mock import patch
+
 import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.devices.models import Device
 from apps.sensors.models import SensorReading
+from config.settings import get_wifi_ip
 
 User = get_user_model()
+
+
+def test_get_wifi_ip_returns_none_when_network_is_unavailable():
+    with patch("config.settings.socket.socket") as socket_factory:
+        socket_factory.return_value.__enter__.return_value.connect.side_effect = OSError
+
+        assert get_wifi_ip() is None
 
 
 @pytest.fixture
@@ -133,6 +145,29 @@ def test_sensor_ingest_keeps_optional_fields_optional(api, user):
     assert reading.irrigation_pump is None
     assert reading.drain_pump is None
     assert reading.sump_water is None
+
+
+@pytest.mark.django_db
+def test_readings_feed_returns_latest_500_in_chronological_order(api, user):
+    device = Device.objects.create(owner=user, name="Long-running sensor")
+    readings = [
+        SensorReading(device=device, moisture=float(index))
+        for index in range(501)
+    ]
+    SensorReading.objects.bulk_create(readings)
+
+    start = timezone.now()
+    for index, reading in enumerate(readings):
+        reading.recorded_at = start + timedelta(seconds=index)
+    SensorReading.objects.bulk_update(readings, ["recorded_at"])
+
+    response = api.get("/api/sensors/readings/")
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert len(rows) == 500
+    assert rows[0]["moisturereading"] == 1
+    assert rows[-1]["moisturereading"] == 500
 
 
 @pytest.mark.django_db

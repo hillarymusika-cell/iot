@@ -8,13 +8,13 @@ load_dotenv()
 
 
 def get_wifi_ip() -> str | None:
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.settimeout(1)
-        try:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.settimeout(1)
             sock.connect(("8.8.8.8", 80))
-        except OSError:
-            return None
-        return sock.getsockname()[0]
+            return sock.getsockname()[0]
+    except OSError:
+        return None
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent

@@ -108,8 +108,11 @@ Content-Type: application/json
 
 {
   "moisture": 42.5,
-  "temperature": 24.1,
-  "humidity": 63.0
+  "temperature": null,
+  "humidity": null,
+  "irrigation_pump": false,
+  "drain_pump": false,
+  "sump_water": true
 }
 ```
 
@@ -119,7 +122,10 @@ Success response `201`:
 {
   "id": 123,
   "moisture": 42.5,
-  "recorded_at": "2026-12-03T10:10:50Z"
+  "recorded_at": "2026-12-03T10:10:50Z",
+  "irrigation_pump": false,
+  "drain_pump": false,
+  "sump_water": true
 }
 ```
 
@@ -139,6 +145,9 @@ The actual response field names are:
     "updatetime": "2026-12-03T10:10:50Z",
     "temperature": 24.1,
     "humidity": 63.0,
+    "irrigation_pump": false,
+    "drain_pump": false,
+    "sump_water": true,
     "device_id": "<uuid>"
   }
 ]

@@ -17,8 +17,8 @@ The backend is Django 5.0.6 with Django REST Framework and SimpleJWT. SQLite is 
 |---|---|
 | `SECRET_KEY` | Django cryptographic secret |
 | `DEBUG` | Enables local behavior |
-| `ALLOWED_HOSTS` | Comma-separated host names |
 | `SQLITE_PATH` | SQLite file path |
+| `ALLOWED_HOSTS` | Comma-separated host names, including the API hostname or LAN IP |
 | `FRONTEND_URL` | Dashboard URL exposed by the landing page |
 | `CORS_ALLOWED_ORIGINS` | Browser origins allowed to call the API |
 | `CSRF_TRUSTED_ORIGINS` | Origins trusted for CSRF |

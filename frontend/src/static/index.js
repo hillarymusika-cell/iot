@@ -1,17 +1,15 @@
 import { createElement as h, useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-<<<<<<< HEAD
-const localHosts = ["localhost", "127.0.0.1","192.168.100.63"];
-const defaultApiBase = localHosts.includes(window.location.hostname)
-  ? `http://${window.location.hostname}:8000`
-  : window.location.protocol === "file:"
+const localHosts = ["localhost", "127.0.0.1"];
+const isLocal = window.location.protocol === "file:" ||
+  localHosts.includes(window.location.hostname) ||
+  window.location.port === "8080";
+const defaultApiBase = isLocal
+  ? window.location.protocol === "file:"
     ? "http://localhost:8000"
-    : "https://firmwarebackend.onrender.com";
-=======
-// Always target the hosted API. Override with window.IOT_API_BASE if needed.
-const defaultApiBase = "https://firmwarebackend.onrender.com";
->>>>>>> 832f86d6f1542b9167566c8fa402aaca41023a56
+    : `${window.location.protocol}//${window.location.hostname}:8000`
+  : "https://firmwarebackend.onrender.com";
 const API_BASE = (window.IOT_API_BASE || defaultApiBase).replace(/\/$/, "");
 const API_ROOT = `${API_BASE}/api/`;
 const initialAuthMode = new URLSearchParams(window.location.search).get("auth") === "signup" ? "signup" : "login";
@@ -124,7 +122,10 @@ function normalizeReadings(payload) {
   return rows
     .map((row) => ({
       value: Number(row.moisturereading ?? row.moisture_reading ?? row.moisture),
-      time: row.updatetime ?? row.uploadtime ?? row.timestamp ?? null,
+      time: row.updatetime ?? row.uploadtime ?? row.timestamp ?? row.recorded_at ?? null,
+      irrigationPump: typeof row.irrigation_pump === "boolean" ? row.irrigation_pump : null,
+      drainPump: typeof row.drain_pump === "boolean" ? row.drain_pump : null,
+      sumpWater: typeof row.sump_water === "boolean" ? row.sump_water : null,
     }))
     .filter((row) => Number.isFinite(row.value))
     .sort((a, b) => {
@@ -143,6 +144,15 @@ function formatTime(value, options = {}) {
 function formatMetric(value, unit = "") {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
   return `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })}${unit}`;
+}
+
+function DeviceStatus({ label, value, activeLabel, inactiveLabel }) {
+  const state = value === null ? "unknown" : value ? "active" : "inactive";
+  const text = value === null ? "No data" : value ? activeLabel : inactiveLabel;
+  return h("div", { className: "status-card" },
+    h("span", { className: "status-label" }, label),
+    h("strong", { className: `status-value status-${state}` }, text),
+  );
 }
 
 function Icon({ name }) {
@@ -490,8 +500,38 @@ function App() {
       ),
       h("div", { className: "metric" },
         h("p", { className: "eyebrow" }, "ANALYTICS"),
-        h("p", { className: "metric-value" }, analytics ? formatMetric(Number(analytics.average ?? analytics.avg), "%") : "—"),
+        h("p", { className: "metric-value" }, analytics
+          ? formatMetric(Number(analytics.moisture?.avg ?? analytics.average ?? analytics.avg), "%")
+          : "—"),
         h("p", { className: "metric-sub" }, analyticsError || (analyticsLoading ? "Loading…" : "average")),
+      ),
+    ),
+    h("section", { className: "device-status", "aria-label": "Latest device status" },
+      h("div", { className: "section-heading" },
+        h("div", null,
+          h("p", { className: "eyebrow" }, "DEVICE STATUS"),
+          h("h2", null, "Latest sensor state"),
+        ),
+      ),
+      h("div", { className: "status-grid" },
+        h(DeviceStatus, {
+          label: "Irrigation pump",
+          value: latest?.irrigationPump ?? null,
+          activeLabel: "Running",
+          inactiveLabel: "Off",
+        }),
+        h(DeviceStatus, {
+          label: "Drain pump",
+          value: latest?.drainPump ?? null,
+          activeLabel: "Running",
+          inactiveLabel: "Off",
+        }),
+        h(DeviceStatus, {
+          label: "Sump water",
+          value: latest?.sumpWater ?? null,
+          activeLabel: "Available",
+          inactiveLabel: "Empty",
+        }),
       ),
     ),
     h("section", { className: "history-card" },
@@ -504,7 +544,7 @@ function App() {
           h(Icon, { name: "refresh" }), loading ? "Refreshing…" : "Refresh",
         ),
       ),
-      readings.length > 1
+      readings.length > 0
         ? h(MoistureChart, { readings })
         : h("div", { className: "chart-empty" },
             h("strong", null, loading ? "Syncing readings…" : "No readings yet"),
@@ -512,7 +552,7 @@ function App() {
           ),
     ),
     h("footer", { className: "footer" },
-      h("span", null, "API · https://firmwarebackend.onrender.com"),
+      h("span", null, `API · ${API_BASE}`),
       h("span", null, "Last checked ", updatedLabel),
     ),
     showAuth && h(AuthDialog, {

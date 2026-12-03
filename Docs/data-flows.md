@@ -27,13 +27,16 @@ sequenceDiagram
 
 ## Reading payload
 
-The firmware uses the following transport shape. The current Django serializer accepts `moisture`, `temperature`, and `humidity`; extra actuator fields may be ignored by DRF rather than stored.
+The firmware uses the following transport shape. The API validates moisture, optional temperature/humidity, and the optional pump and sump state flags. The firmware currently sends the pump and sump flags.
 
 ```json
 {
   "moisture": 42.5,
   "temperature": null,
-  "humidity": null
+  "humidity": null,
+  "irrigation_pump": false,
+  "drain_pump": false,
+  "sump_water": true
 }
 ```
 
