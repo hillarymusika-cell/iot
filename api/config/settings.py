@@ -5,22 +5,30 @@ import socket
 from dotenv import load_dotenv
 
 load_dotenv()
-def getwifiip()->str:
-        s=socket.socket(socket.AF_NET,socket.SOCK_DGRAM)
+
+
+def get_wifi_ip() -> str | None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.settimeout(1)
         try:
-            s.connect("8.8.8.8",80)
-            return s.getsockname()[0]
-        except Exception:
-            raise
-        finally:
-            s.close()
+            sock.connect(("8.8.8.8", 80))
+        except OSError:
+            return None
+        return sock.getsockname()[0]
+
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 DEBUG = os.getenv("DEBUG", "true").lower() in ("1", "true", "yes")
+_WIFI_IP = get_wifi_ip()
+_DEFAULT_ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
+if _WIFI_IP:
+    _DEFAULT_ALLOWED_HOSTS.append(_WIFI_IP)
+
 ALLOWED_HOSTS = [
     h.strip()
-    for h in os.getenv(f"ALLOWED_HOSTS", "localhost,127.0.0.1,testserver,{getwifiip()},").split(",")
+    for h in os.getenv("ALLOWED_HOSTS", ",".join(_DEFAULT_ALLOWED_HOSTS)).split(",")
     if h.strip()
 ]
 
@@ -113,7 +121,6 @@ FRONTEND_URL = (
 _DEFAULT_CORS = (
     "http://localhost:3000,"
     "http://0.0.0.0:8080,"
-    f"http://{getwifiip()}:8080,"
     "http://127.0.0.1:3000,"
     "http://localhost:5173,"
     "http://127.0.0.1:5173,"
@@ -121,6 +128,8 @@ _DEFAULT_CORS = (
     "http://localhost:8080,"
     "https://apex-sensor-lab.onrender.com"
 )
+if _WIFI_IP:
+    _DEFAULT_CORS += f",http://{_WIFI_IP}:8080"
 
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [

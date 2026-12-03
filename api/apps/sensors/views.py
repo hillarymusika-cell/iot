@@ -46,12 +46,18 @@ class ReadingListIngestView(APIView):
             moisture=serializer.validated_data["moisture"],
             temperature=serializer.validated_data.get("temperature"),
             humidity=serializer.validated_data.get("humidity"),
+            irrigation_pump=serializer.validated_data.get("irrigation_pump"),
+            drain_pump=serializer.validated_data.get("drain_pump"),
+            sump_water=serializer.validated_data.get("sump_water"),
         )
         return Response(
             {
                 "id": reading.id,
                 "moisture": reading.moisture,
                 "recorded_at": reading.recorded_at,
+                "irrigation_pump": reading.irrigation_pump,
+                "drain_pump": reading.drain_pump,
+                "sump_water": reading.sump_water,
             },
             status=status.HTTP_201_CREATED,
         )

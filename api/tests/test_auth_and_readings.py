@@ -85,15 +85,54 @@ def test_device_registration_and_ingest(api, user):
 
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}", HTTP_X_DEVICE_ID=device_id)
-    r = client.post("/api/sensors/readings/", {"moisture": 42.5}, format="json")
+    r = client.post(
+        "/api/sensors/readings/",
+        {
+            "moisture": 42.5,
+            "irrigation_pump": True,
+            "drain_pump": False,
+            "sump_water": True,
+        },
+        format="json",
+    )
     assert r.status_code == 201
     assert SensorReading.objects.count() == 1
+    reading = SensorReading.objects.get()
+    assert reading.irrigation_pump is True
+    assert reading.drain_pump is False
+    assert reading.sump_water is True
+    assert r.json()["irrigation_pump"] is True
 
     r = api.get("/api/sensors/readings/")
     assert r.status_code == 200
     rows = r.json()
     assert len(rows) == 1
     assert rows[0]["moisturereading"] == 42.5
+    assert rows[0]["irrigation_pump"] is True
+    assert rows[0]["drain_pump"] is False
+    assert rows[0]["sump_water"] is True
+
+
+@pytest.mark.django_db
+def test_sensor_ingest_keeps_optional_fields_optional(api, user):
+    device = Device.objects.create(owner=user, name="Legacy sensor")
+    client = APIClient()
+    client.credentials(
+        HTTP_AUTHORIZATION=f"Bearer {device.token}",
+        HTTP_X_DEVICE_ID=str(device.id),
+    )
+
+    response = client.post(
+        "/api/sensors/readings/",
+        {"moisture": 42.5},
+        format="json",
+    )
+
+    assert response.status_code == 201
+    reading = SensorReading.objects.get()
+    assert reading.irrigation_pump is None
+    assert reading.drain_pump is None
+    assert reading.sump_water is None
 
 
 @pytest.mark.django_db

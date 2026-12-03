@@ -8,6 +8,9 @@ class SensorReading(models.Model):
     moisture = models.FloatField()
     temperature = models.FloatField(null=True, blank=True)
     humidity = models.FloatField(null=True, blank=True)
+    irrigation_pump = models.BooleanField(null=True, blank=True)
+    drain_pump = models.BooleanField(null=True, blank=True)
+    sump_water = models.BooleanField(null=True, blank=True)
     recorded_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
