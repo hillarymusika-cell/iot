@@ -1,0 +1,41 @@
+# Frontend Dashboard
+
+The dashboard is React 18 loaded through an ESM import map and served by nginx.
+
+## API origin
+
+`frontend/index.html` sets `window.IOT_API_BASE`. The JavaScript module uses a runtime override or the configured hosted API origin.
+
+## Request flow
+
+```mermaid
+sequenceDiagram
+    participant UI
+    participant API
+
+    UI->>API: GET /api/
+    API-->>UI: Endpoint index
+    UI->>API: GET /api/auth/csrf/
+    API-->>UI: CSRF token
+    UI->>API: POST login or signup
+    API-->>UI: Access JWT + refresh cookie
+    UI->>API: GET readings and analytics
+    API-->>UI: JSON data
+    UI->>UI: Render chart and metrics
+```
+
+## Features
+
+- Login and signup dialog.
+- Device registration.
+- Moisture chart.
+- Analytics summaries.
+- Device credential display and copy.
+- Polling for new readings.
+
+## nginx behavior
+
+- Static assets are served under `/src/`.
+- `/api/` is proxied to `backend:8000` in Docker Compose.
+- `/health/` returns `ok`.
+- Unknown app paths fall back to `index.html`.
