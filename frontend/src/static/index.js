@@ -1,9 +1,9 @@
 import { createElement as h, useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-const localHosts = ["localhost", "127.0.0.1"];
+const privateLanHost = /^(localhost|127(?:\.\d{1,3}){3}|10(?:\.\d{1,3}){3}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|192\.168(?:\.\d{1,3}){2})$/;
 const isLocal = window.location.protocol === "file:" ||
-  localHosts.includes(window.location.hostname) ||
+  privateLanHost.test(window.location.hostname) ||
   window.location.port === "8080";
 const defaultApiBase = isLocal
   ? window.location.protocol === "file:"

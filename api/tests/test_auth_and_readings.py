@@ -18,6 +18,8 @@ User = get_user_model()
     ("value", "debug", "expected"),
     [
         ("192.168.100.63:8080", True, "http://192.168.100.63:8080"),
+        ("192.168.100.63:8080", False, "http://192.168.100.63:8080"),
+        ("localhost:8080", False, "http://localhost:8080"),
         ("dashboard.example.com", False, "https://dashboard.example.com"),
         ("https://dashboard.example.com/", True, "https://dashboard.example.com"),
     ],

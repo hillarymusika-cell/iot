@@ -2,6 +2,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 import socket
+import ipaddress
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -17,20 +18,47 @@ def get_wifi_ip() -> str | None:
         return None
 
 
+def get_lan_ips() -> list[str]:
+    ips: set[str] = set()
+    wifi_ip = get_wifi_ip()
+    if wifi_ip:
+        ips.add(wifi_ip)
+
+    try:
+        for address in socket.getaddrinfo(socket.gethostname(), None):
+            ips.add(address[4][0])
+    except OSError:
+        pass
+
+    lan_ips: list[str] = []
+    for value in ips:
+        try:
+            address = ipaddress.ip_address(value)
+        except ValueError:
+            continue
+        if address.is_private or address.is_loopback:
+            lan_ips.append(str(address))
+    return sorted(set(lan_ips))
+
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 DEBUG = os.getenv("DEBUG", "true").lower() in ("1", "true", "yes")
 _WIFI_IP = get_wifi_ip()
-_DEFAULT_ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
-if _WIFI_IP:
-    _DEFAULT_ALLOWED_HOSTS.append(_WIFI_IP)
+_LAN_IPS = get_lan_ips()
+_DEFAULT_ALLOWED_HOSTS = ["localhost", "127.0.0.1", *_LAN_IPS]
+if os.getenv("RENDER_EXTERNAL_HOSTNAME"):
+    _DEFAULT_ALLOWED_HOSTS.append(os.getenv("RENDER_EXTERNAL_HOSTNAME"))
 
 ALLOWED_HOSTS = [
     h.strip()
     for h in os.getenv("ALLOWED_HOSTS", ",".join(_DEFAULT_ALLOWED_HOSTS)).split(",")
     if h.strip()
 ]
+for _host in _DEFAULT_ALLOWED_HOSTS:
+    if _host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_host)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -116,7 +144,14 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 def _normalize_frontend_url(value: str, *, debug: bool) -> str:
     value = value.strip()
     if "://" not in value:
-        scheme = "http" if debug else "https"
+        host = value.split("/", 1)[0].split(":", 1)[0]
+        is_local_host = host in {"localhost", "127.0.0.1", "::1"}
+        if not is_local_host:
+            try:
+                is_local_host = ipaddress.ip_address(host).is_private
+            except ValueError:
+                is_local_host = False
+        scheme = "http" if debug or is_local_host else "https"
         value = f"{scheme}://{value.lstrip('/')}"
     return value.rstrip("/")
 
@@ -140,14 +175,21 @@ _DEFAULT_CORS = (
 )
 if FRONTEND_URL not in _DEFAULT_CORS.split(","):
     _DEFAULT_CORS += f",{FRONTEND_URL}"
-if _WIFI_IP:
-    _DEFAULT_CORS += f",http://{_WIFI_IP}:8080"
+for _lan_ip in _LAN_IPS:
+    _DEFAULT_CORS += f",http://{_lan_ip}:8080,http://{_lan_ip}:80"
 
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
     o.strip()
     for o in os.getenv("CORS_ALLOWED_ORIGINS", "".join(_DEFAULT_CORS)).split(",")
     if o.strip()
+]
+for _origin in _DEFAULT_CORS.split(","):
+    if _origin and _origin not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(_origin)
+
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^http://(?:10(?:\.\d{1,3}){3}|172\.(?:1[6-9]|2\d|3[0-1])(?:\.\d{1,3}){2}|192\.168(?:\.\d{1,3}){2})(?::\d+)?$",
 ]
 
 CSRF_TRUSTED_ORIGINS = [
@@ -158,6 +200,9 @@ CSRF_TRUSTED_ORIGINS = [
     ).split(",")
     if o.strip()
 ]
+for _origin in CORS_ALLOWED_ORIGINS:
+    if _origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_origin)
 
 # Trust TLS terminated by Render / nginx / load balancer
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
